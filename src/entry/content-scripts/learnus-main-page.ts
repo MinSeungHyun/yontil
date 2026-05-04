@@ -103,11 +103,14 @@ chrome.runtime.onMessage.addListener(async (message: TabMessage) => {
       const { coursesData } = await getCoursesData()
       if (!coursesData) break
 
-      TasksListElement.showTasks({
-        courses: coursesData,
-        hiddenTaskIds: message.hiddenTaskIds,
-        onHideTask: handleHideTask,
-      })
+      const isTasksEnabled = await getIsTasksEnabled()
+      if (isTasksEnabled) {
+        TasksListElement.showTasks({
+          courses: coursesData,
+          hiddenTaskIds: message.hiddenTaskIds,
+          onHideTask: handleHideTask,
+        })
+      }
       break
   }
 })
