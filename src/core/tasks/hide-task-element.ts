@@ -34,7 +34,7 @@ export default class HideTaskElement {
     const hideTaskButtons = document.getElementsByClassName(
       this.hideTaskButtonClassName
     )
-    for (const hideTaskButton of hideTaskButtons) {
+    for (const hideTaskButton of Array.from(hideTaskButtons)) {
       hideTaskButton.remove()
     }
   }
