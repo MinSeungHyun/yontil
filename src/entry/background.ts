@@ -123,7 +123,7 @@ chrome.storage.onChanged.addListener(async (changes) => {
 
     await sendMessageToTabs(tabIds, {
       type: 'hidden-task-ids-updated',
-      hiddenTaskIds: changes[HIDDEN_TASK_IDS_KEY]?.newValue,
+      hiddenTaskIds: changes[HIDDEN_TASK_IDS_KEY]?.newValue ?? [],
     })
   }
 })
