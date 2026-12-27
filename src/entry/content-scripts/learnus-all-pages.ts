@@ -1,27 +1,30 @@
 import '../../main.css'
 
+import { AUTO_LOGIN_ENABLED } from '../../core/constants'
 import { setupRefreshingOverlay } from '../../core/login/setup-refreshing-overlay'
 import { TabMessage } from '../../utils/tab-message'
 
-const { handleShowRefreshingOverlayChange } = setupRefreshingOverlay({
-  checkIsInLoginPage: () => {
-    const loginEntryButton = document.querySelector('a.btn.btn-sso')
-    const loginForm = document.getElementById('ssoLoginForm')
+if (AUTO_LOGIN_ENABLED) {
+  const { handleShowRefreshingOverlayChange } = setupRefreshingOverlay({
+    checkIsInLoginPage: () => {
+      const loginEntryButton = document.querySelector('a.btn.btn-sso')
+      const loginForm = document.getElementById('ssoLoginForm')
 
-    return Boolean(loginEntryButton || loginForm)
-  },
-})
+      return Boolean(loginEntryButton || loginForm)
+    },
+  })
 
-chrome.runtime.onMessage.addListener((message: TabMessage) => {
-  switch (message.type) {
-    case 'refreshing-overlay':
-      handleShowRefreshingOverlayChange(message.show)
-      break
-    case 'update-learnus-sesskey':
-      updateSesskey(message.sesskey)
-      break
-  }
-})
+  chrome.runtime.onMessage.addListener((message: TabMessage) => {
+    switch (message.type) {
+      case 'refreshing-overlay':
+        handleShowRefreshingOverlayChange(message.show)
+        break
+      case 'update-learnus-sesskey':
+        updateSesskey(message.sesskey)
+        break
+    }
+  })
+}
 
 function updateSesskey(sesskey: string) {
   const sesskeyElements = document.getElementsByName('sesskey')

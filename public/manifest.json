@@ -78,7 +78,7 @@
     "rule_resources": [
       {
         "id": "ruleset_1",
-        "enabled": true,
+        "enabled": false,
         "path": "declarative_net_request_rules_1.json"
       }
     ]

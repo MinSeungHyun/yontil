@@ -4,6 +4,7 @@ import {
   REFRESH_SESSION_ALARM_NAME,
 } from '../core/alarm'
 import {
+  AUTO_LOGIN_ENABLED,
   INFRA_URL_PATTERN,
   LEARNUS_URL_PATTERN,
   PORTAL_URL_PATTERN,
@@ -30,6 +31,11 @@ import { migrateLocalStorageKey } from '../utils/migrate-storage-key'
 import { sendMessageToTabs, TabMessage } from '../utils/tab-message'
 
 chrome.runtime.onInstalled.addListener(async (details) => {
+  if (!AUTO_LOGIN_ENABLED) {
+    await chrome.alarms.clear(REFRESH_SESSION_ALARM_NAME)
+    return
+  }
+
   if (details.reason === chrome.runtime.OnInstalledReason.UPDATE) {
     await migrateLocalStorageKey(
       'lastRefreshedTime',
@@ -44,48 +50,65 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
 })
 
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  switch (alarm.name) {
-    case REFRESH_SESSION_ALARM_NAME:
-      await refreshSession()
-      break
-  }
-})
-
-chrome.windows.onCreated.addListener(
-  async () => {
-    const allWindows = await chrome.windows.getAll({ windowTypes: ['normal'] })
-    const isFirstWindow =
-      allWindows.filter((window) => !window.incognito).length <= 1
-
-    if (isFirstWindow) {
-      await removeLastSessionRefreshedTime()
-      await refreshSession()
+if (AUTO_LOGIN_ENABLED) {
+  chrome.alarms.onAlarm.addListener(async (alarm) => {
+    switch (alarm.name) {
+      case REFRESH_SESSION_ALARM_NAME:
+        await refreshSession()
+        break
     }
+  })
 
-    startListeningNetworkStatus()
-  },
-  { windowTypes: ['normal'] }
-)
+  chrome.windows.onCreated.addListener(
+    async () => {
+      const allWindows = await chrome.windows.getAll({
+        windowTypes: ['normal'],
+      })
+      const isFirstWindow =
+        allWindows.filter((window) => !window.incognito).length <= 1
+
+      if (isFirstWindow) {
+        await removeLastSessionRefreshedTime()
+        await refreshSession()
+      }
+
+      startListeningNetworkStatus()
+    },
+    { windowTypes: ['normal'] }
+  )
+
+  chrome.storage.onChanged.addListener(async (changes) => {
+    if (
+      LAST_SESSION_REFRESHED_TIME_KEY in changes ||
+      IS_SESSION_REFRESHING_KEY in changes
+    ) {
+      const tabs = await chrome.tabs.query({
+        url: [LEARNUS_URL_PATTERN, PORTAL_URL_PATTERN, INFRA_URL_PATTERN],
+      })
+
+      const showRefreshingOverlay = await getShowRefreshingOverlay()
+
+      const tabIds = tabs.map((tab) => tab.id).filter((id) => id !== undefined)
+      await sendMessageToTabs(tabIds, {
+        type: 'refreshing-overlay',
+        show: showRefreshingOverlay,
+      })
+    }
+  })
+
+  chrome.runtime.onMessage.addListener(async (message: TabMessage) => {
+    switch (message.type) {
+      case 'recreate-refresh-session-alarm':
+        await recreateRefreshSessionAlarm()
+        break
+      case 'cancel-refreshing-session':
+        await cancelRefreshingSession()
+        break
+    }
+  })
+}
 
 chrome.storage.onChanged.addListener(async (changes) => {
-  if (
-    LAST_SESSION_REFRESHED_TIME_KEY in changes ||
-    IS_SESSION_REFRESHING_KEY in changes
-  ) {
-    const tabs = await chrome.tabs.query({
-      url: [LEARNUS_URL_PATTERN, PORTAL_URL_PATTERN, INFRA_URL_PATTERN],
-    })
-
-    const showRefreshingOverlay = await getShowRefreshingOverlay()
-
-    const tabIds = tabs.map((tab) => tab.id).filter((id) => id !== undefined)
-    await sendMessageToTabs(tabIds, {
-      type: 'refreshing-overlay',
-      show: showRefreshingOverlay,
-    })
-  }
-
   if (IS_TASKS_ENABLED_KEY in changes) {
     const tabs = await chrome.tabs.query({ url: LEARNUS_URL_PATTERN })
     const tabIds = tabs.map((tab) => tab.id).filter((id) => id !== undefined)
@@ -125,16 +148,5 @@ chrome.storage.onChanged.addListener(async (changes) => {
       type: 'hidden-task-ids-updated',
       hiddenTaskIds: changes[HIDDEN_TASK_IDS_KEY]?.newValue ?? [],
     })
-  }
-})
-
-chrome.runtime.onMessage.addListener(async (message: TabMessage) => {
-  switch (message.type) {
-    case 'recreate-refresh-session-alarm':
-      await recreateRefreshSessionAlarm()
-      break
-    case 'cancel-refreshing-session':
-      await cancelRefreshingSession()
-      break
   }
 })
