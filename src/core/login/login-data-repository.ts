@@ -1,6 +1,7 @@
 import { onSessionRefreshed } from './refresh-session'
 
 const LOGIN_DATA_KEY = 'loginData'
+const LEGACY_LOGIN_DATA_KEY = 'yontilAuthData'
 
 export interface LoginData {
   id: string
@@ -19,4 +20,11 @@ export async function getLoginData(): Promise<LoginData | null> {
   if (!loginData) return null
 
   return JSON.parse(atob(loginData))
+}
+
+export async function removeLoginData(): Promise<void> {
+  await Promise.all([
+    chrome.storage.local.remove([LOGIN_DATA_KEY, LEGACY_LOGIN_DATA_KEY]),
+    chrome.storage.sync.remove(LEGACY_LOGIN_DATA_KEY),
+  ])
 }

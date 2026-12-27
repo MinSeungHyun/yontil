@@ -9,6 +9,7 @@ import {
   LEARNUS_URL_PATTERN,
   PORTAL_URL_PATTERN,
 } from '../core/constants'
+import { removeLoginData } from '../core/login/login-data-repository'
 import {
   getShowRefreshingOverlay,
   IS_SESSION_REFRESHING_KEY,
@@ -32,7 +33,10 @@ import { sendMessageToTabs, TabMessage } from '../utils/tab-message'
 
 chrome.runtime.onInstalled.addListener(async (details) => {
   if (!AUTO_LOGIN_ENABLED) {
-    await chrome.alarms.clear(REFRESH_SESSION_ALARM_NAME)
+    await Promise.all([
+      removeLoginData(),
+      chrome.alarms.clear(REFRESH_SESSION_ALARM_NAME),
+    ])
     return
   }
 
@@ -106,6 +110,8 @@ if (AUTO_LOGIN_ENABLED) {
         break
     }
   })
+} else {
+  chrome.runtime.onStartup.addListener(removeLoginData)
 }
 
 chrome.storage.onChanged.addListener(async (changes) => {
